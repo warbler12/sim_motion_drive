@@ -65,11 +65,49 @@
 - `cla_iq_in`由前馈`cla_iq_offset(k*spd_in) + cla_iq_pulse(仅在速度从0变化或变为0时生效，积分器积decay，用于斜坡衰减，设积分下限0)`和反馈pid`cla_iq_set`相加得到。
 	$T=J*\alpha+B*\omega+T_{friction}​​$ 
 
-**Flux_Controller:**
+#### **Flux_Controller**
 ![Pasted image 20261125150056.png](/img/user/images/Pasted%20image%2020261125150056.png)
 current_angle_based_observer:
 ![Pasted image 20261202165556.png](/img/user/images/Pasted%20image%2020261202165556.png)
-- `rotate_coord_sys`是park变换
+- `rotate_coord_sys`是park变换，转换到转子位置坐标系（所以转子磁链动态方程不会出现相对旋转速度）。
+- 磁链观测器电流模型
+	- 逆 Γ 模型
+		原因是T型等效电路参数不可辨识。
+		![Pasted image 20261211161727.png](/img/user/images/Pasted%20image%2020261211161727.png)
+		
+	- ...\sim_motion_drive\modules\Init_Tq_control_CLA.m中定义：
+		变换参数：$$a = \frac{L_m}{L_r}$$
+		逆 Γ 模型励磁电感：$$
+L_M = \frac{L_m^2}{L_r} = aL_m
+$$
+		定子漏感：$$
+L_{\sigma s}= L_m\left(\frac{L_s}{L_m}-a\right)\\= L_s-aL_m\\= L_s-\frac{L_m^2}{L_r}
+$$
+		变换后的转子电阻：$$R_R = a^2 R_r= \left(\frac{L_m}{L_r}\right)^2 R_r$$
+	- 存在TI_toolbox的参数辨识，在仿真中被模型方法覆盖 #TODO
+		
+	- Simulink模型：
+		$$
+\frac{d\psi_{dR}^{r}}{dt}
+=
+R_R\left(
+i_{ds}^{r}
+-
+\frac{\psi_{dR}^{r}}{L_M}
+\right)
+$$$$
+\frac{d\psi_{qR}^{r}}{dt}
+=
+R_R\left(
+i_{qs}^{r}
+-
+\frac{\psi_{qR}^{r}}{L_M}
+\right)
+$$
+terminal_based_observer（当前选择器未采用）：
+![Pasted image 20261214104126.png](/img/user/images/Pasted%20image%2020261214104126.png)
+磁链观测器电压模型：
+
 
 - 内环周期、外环周期分别是多少
 - 是否有弱磁、MTPA、前馈
