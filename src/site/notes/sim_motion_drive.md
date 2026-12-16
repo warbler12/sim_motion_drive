@@ -30,10 +30,10 @@
 #### **速度环**
 ![Pasted image 20261123100114.png](/img/user/images/Pasted%20image%2020261123100114.png)
 1. 速度环同样包含前馈控制+反馈控制，结构同位置环。`ctrl_kp_speed=0.22，ctrl_ki_speed=50.`
-2. 当前`ctrl_torque_loop_en=0`，执行速度环。`ctrl_iq_loop=0`，理论上是否这里也会有类似速度环结构的转矩调节器。==🟡TODO
+2. 当前`ctrl_torque_loop_en=0`，执行速度环。`ctrl_iq_loop=0`，理论上是否这里也会有类似速度环结构的转矩调节器。
 3. `exicitation control`中`ctrl_id_set`直接由`cla_speed_meas`赋值，单位Hz，这个值是由电机模型输出`eQEP_speed_meas`，机械角度转换为电角度，经过传动比和单位换算（k=1/2/pi,rad/s-->Hz）得来的，没有其他处理。（?）
 4. 当前id_set=0，将在Tq_control_CLA模块进一步处理。
-5. **加速度前馈** ==🟡TODO==
+5. **加速度前馈** 
 	![Pasted image 20261123134903.png](/img/user/images/Pasted%20image%2020261123134903.png)
 	- `ctrl_iq_offset=k*ctrl_speed_set`
 	- `ctrl_iq_pulse`首个传递条件`ctrl_speed_target~=0`。在加速度前馈启用时，将会是个阶跃信号，之后作为额外iq_ref的初值与判定条件。当前 `ctrl_FFC_gain_a=0`，加速度前馈关闭。
@@ -53,7 +53,7 @@
 	异步电机转子磁链的微分方程近似为：
 	 ![Pasted image 20261125101208.png](/img/user/images/Pasted%20image%2020261125101208.png)（其中转子时间常数$T_r=L_R​/R_R​$ ​ ）。
 	`cla_kp_psi = 1/cla_R_R * 100`：比例增益与转子电阻 RR​ 成反比。这里的 100 是带宽调节系数，意味着你希望磁链环的响应速度是电机固有电气响应速度的 100 倍。
-	`cla_ki_psi = cla_R_R / cla_L_M`：积分增益被精确设置为 $R_R​/L_M​$ （即 1/Tr​ ）。这个设置的精妙之处在于，它让 PI 控制器的零点，刚好抵消了电机模型中的固有极点。经过这种整定，原本复杂的耦合系统被简化成了一个纯粹的一阶系统，极大提升了磁链环的动态稳定性和抗干扰能力。==🟡TODO==
+	`cla_ki_psi = cla_R_R / cla_L_M`：积分增益被精确设置为 $R_R​/L_M​$ （即 1/Tr​ ）。这个设置的精妙之处在于，它让 PI 控制器的零点，刚好抵消了电机模型中的固有极点。经过这种整定，原本复杂的耦合系统被简化成了一个纯粹的一阶系统，极大提升了磁链环的动态稳定性和抗干扰能力。 #TODO
 - `cla_flux_con_en`在BLDC与PMSM处为0，其余ASM=1，启用flux controller。而在下一个switch中，id~=0则选取前级传递的id_set，即优先级：弱磁/测试 > 内部磁链闭环（ASM 维持磁场） > 默认零值（PMSM 常规运行）。
 - disable_id_control:
 	![Pasted image 20261123170133.png](/img/user/images/Pasted%20image%2020261123170133.png)
@@ -107,18 +107,66 @@ $$
 terminal_based_observer（当前选择器未采用）：
 ![Pasted image 20261214104126.png](/img/user/images/Pasted%20image%2020261214104126.png)
 磁链观测器电压模型：
+ #TODO
 
+#### 电流环
+dq 轴电流 PI 控制 + 前馈解耦补偿
+![Pasted image 20261214162807.png](/img/user/images/Pasted%20image%2020261214162807.png)
+##### Current Controller
+
+![Pasted image 20261214170129.png](/img/user/images/Pasted%20image%2020261214170129.png)
+这里Torque_control指的是电流控制
+Kp,Ki:
+$$\begin{aligned} \\K_p^{(1)} &= L_d\cdot 2\pi\cdot 500\\K_p^{(2)} &= L_{\sigma s}\cdot 2\pi\cdot 500\\ K_i^{(1)} &= \frac{R_s}{L_d}\\ K_i^{(2)} &= \frac{1}{\dfrac{L_{\sigma s}}{R_s+R_R}} = \frac{R_s+R_R}{L_{\sigma s}} \end{aligned}$$
+
+**被控对象（一阶惯性环节）**
+忽略反电势与交叉耦合项，定子电压方程近似为：
+$$
+u_s = R_{\mathrm{eq}}\,i_s + L\,\frac{di_s}{dt}
+$$
+![Pasted image 20261216112832.png](/img/user/images/Pasted%20image%2020261216112832.png)
+![Pasted image 20261216112938.png](/img/user/images/Pasted%20image%2020261216112938.png)
+**？** #TODO
+![Pasted image 20261214172019.png](/img/user/images/Pasted%20image%2020261214172019.png)
+
+
+Voltage_limitation: 
+![Pasted image 20261214170233.png](/img/user/images/Pasted%20image%2020261214170233.png)
+优先满足 d 轴的电压需求，剩下的电压预算再分给 q 轴
+
+
+##### Feedforward
+![Pasted image 20261216101453.png](/img/user/images/Pasted%20image%2020261216101453.png)
+- cla_maxVsMag_pu=1.15/2   (1/根3)
+	![Pasted image 20261216102237.png](/img/user/images/Pasted%20image%2020261216102237.png)
+- PMSM_feedforward
+	![Pasted image 20261216102411.png](/img/user/images/Pasted%20image%2020261216102411.png)
+	同步速dq轴定子电压方程:$$
+	u_d = R_s i_d + L_d \frac{di_d}{dt} - \omega_e L_q i_q
+	$$$$u_q = R_s i_q + L_q \frac{di_q}{dt} + \omega_e (L_d i_d + \psi_p)$$
+	提出了后面的旋转项作为前馈值，
+- 输出
+	![Pasted image 20261216134016.png](/img/user/images/Pasted%20image%2020261216134016.png)
+	duty circle(SVPWM): #TODO
+	![Pasted image 20261216134217.png](/img/user/images/Pasted%20image%2020261216134217.png)
+#### 电机模型
+![Pasted image 20261216134446.png](/img/user/images/Pasted%20image%2020261216134446.png)
+
+Plant（共4种）
+- ASM_drive_TI_param
+	![Pasted image 20261216134747.png](/img/user/images/Pasted%20image%2020261216134747.png)
+- ASM_drive
+- PMSM_drive
+- BLDC_drive
 
 - 内环周期、外环周期分别是多少
+	电流环带宽500Hz（Kp估计）
+	
 - 是否有弱磁、MTPA、前馈
 - 是否使用无感观测器，还是编码器反馈
 
 ### 三、FOC 算法链路
-
-- Clarke 变换：abc → αβ
-- Park 变换：αβ → dq
 - 电流环 PI：Id、Iq 控制
-- 反 Park：dq → αβ
 - SVPWM：生成三相占空比
 - 转子角度来源：编码器 / 观测器
 
@@ -131,6 +179,8 @@ Sim_environment.slx![Pasted image 20261113133704.png](/img/user/images/Pasted%20
 
 - 子模型：`Pos_spd_control`、`Tq_control` 各负责什么
 - CLA 模块：哪些算法跑在 CLA 上
+	Tq_control
+
 
 
 ### 五、参数与初始化
@@ -170,3 +220,5 @@ Sim_environment.slx![Pasted image 20261113133704.png](/img/user/images/Pasted%20
 - 观测器角度是否准确
 - 参数辨识是否通过
 
+
+输入输出在哪里 各环在哪调 转速反馈曲线等是怎么样的
