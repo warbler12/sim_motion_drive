@@ -149,15 +149,37 @@ Voltage_limitation:
 	![Pasted image 20261216134016.png](/img/user/images/Pasted%20image%2020261216134016.png)
 	duty circle(SVPWM): #TODO
 	![Pasted image 20261216134217.png](/img/user/images/Pasted%20image%2020261216134217.png)
+	包括plant中的voltage_source
+	![Pasted image 20261216134916.png](/img/user/images/Pasted%20image%2020261216134916.png)
 #### 电机模型
 ![Pasted image 20261216134446.png](/img/user/images/Pasted%20image%2020261216134446.png)
 
 Plant（共4种）
 - ASM_drive_TI_param
 	![Pasted image 20261216134747.png](/img/user/images/Pasted%20image%2020261216134747.png)
+	电机本体的电气模型（$inverse-\Gamma$ 模型）
+		模拟的电气部分全部转为相量形式计算。
+	- 定子电气模型
+		![Pasted image 20261216164717.png](/img/user/images/Pasted%20image%2020261216164717.png)$\alpha\beta$ 静止坐标系下根据电压产生磁链和电流：$$\frac{d\psi_{s}}{dt}=u_s-R_si_s$$$$i_s=\frac{\psi_s-\psi_R}{L_{s\sigma}}$$
+	- 转子电气模型
+		![Pasted image 20261216165529.png](/img/user/images/Pasted%20image%2020261216165529.png)
+		- IRTF模块是一个park变换，转换到转子参考系
+		- 转子电气模型：
+			根据定子传递过来的磁场，计算转子内部感应出的磁链和电流：$$\frac{d\psi_{R}^{r}}{dt}=R_R(i_{s}^{r}-\frac{\psi_{R}^{r}}{L_M})$$$$i_R=\frac{\psi_R-L_Mi_s}{L_M}$$
+	
+	电机本体的机械模型
+	![Pasted image 20261216173814.png](/img/user/images/Pasted%20image%2020261216173814.png)
+	包括了气隙转矩方程和刚体定轴转动定律：
+	
 - ASM_drive
 - PMSM_drive
 - BLDC_drive
+
+负荷模型（共4种）
+- load_step
+- free_running
+- constant_velocity
+- TCU_horizontal_axis
 
 - 内环周期、外环周期分别是多少
 	电流环带宽500Hz（Kp估计）
